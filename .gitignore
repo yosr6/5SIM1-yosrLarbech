@@ -1,0 +1,33 @@
+# Secrets et variables d'environnement
+.env
+*.env
+
+# Java / Maven
+target/
+*.class
+*.jar
+*.war
+*.ear
+.mvn/wrapper/maven-wrapper.jar
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+*.log
+npm-debug.log*
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+
+# Docker
+docker-compose.override.yml
+
+# Scripts temporaires
+extract_pdfs.py
+extract_pdfs2.py
+pdf_*.txt

@@ -1,0 +1,151 @@
+version: '3.9'
+
+# ============================================================
+# docker-compose.yml – Stack DevOps SANS Docker Hub
+# Toutes les images sont construites localement avec "build:"
+# Services : MySQL | Spring Boot | Angular | SonarQube
+#            Prometheus | Grafana
+# ============================================================
+
+networks:
+  devops-net:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  sonarqube_data:
+  sonarqube_logs:
+  sonarqube_extensions:
+  prometheus_data:
+  grafana_data:
+
+services:
+
+  # ─────────────────────────────────────────
+  # 1. MySQL – image officielle (pas de build)
+  # ─────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: test_db
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - devops-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ─────────────────────────────────────────
+  # 2. Backend Spring Boot – image locale
+  # ─────────────────────────────────────────
+  spring:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: yosrlarbech/yosrlarbech-5sim1-appgestiondesprojets:latest
+    container_name: spring-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DB: test_db
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root
+    ports:
+      - "8080:8080"
+    networks:
+      - devops-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ─────────────────────────────────────────
+  # 3. Frontend Angular – image locale
+  # ─────────────────────────────────────────
+  angular:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: yosrlarbech/yosrlarbech-5sim1-appgestiondesprojets-frontend:latest
+    container_name: angular-frontend
+    restart: unless-stopped
+    depends_on:
+      - spring
+    ports:
+      - "4200:80"
+    networks:
+      - devops-net
+
+  # ─────────────────────────────────────────
+  # 4. SonarQube – image officielle
+  # ─────────────────────────────────────────
+  sonarqube:
+    image: sonarqube:community
+    container_name: sonarqube
+    restart: unless-stopped
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_logs:/opt/sonarqube/logs
+      - sonarqube_extensions:/opt/sonarqube/extensions
+    networks:
+      - devops-net
+
+  # ─────────────────────────────────────────
+  # 5. Prometheus – image officielle
+  # ─────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+    ports:
+      - "9090:9090"
+    networks:
+      - devops-net
+    depends_on:
+      - spring
+
+  # ─────────────────────────────────────────
+  # 6. Grafana – image officielle
+  # ─────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3000:3000"
+    networks:
+      - devops-net
+    depends_on:
+      - prometheus

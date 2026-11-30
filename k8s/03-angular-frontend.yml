@@ -1,0 +1,48 @@
+# ============================================================
+# Angular Frontend – Deployment + Service
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: angular-frontend
+  namespace: devops-esprit
+  labels:
+    app: angular-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: angular-frontend
+  template:
+    metadata:
+      labels:
+        app: angular-frontend
+    spec:
+      containers:
+        - name: angular-frontend
+          image: yosrlarbech/yosrlarbech-5sim1-appgestiondesprojets-frontend:latest
+          # Image tirée depuis Docker Hub (yosrlarbech)
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "128Mi"
+              cpu: "100m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: angular-frontend
+  namespace: devops-esprit
+spec:
+  selector:
+    app: angular-frontend
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30200
+  type: NodePort
