@@ -1,0 +1,59 @@
+# ============================================================
+# INSTRUCTIONS POUR POUSSER LE CODE SUR GITHUB
+# ============================================================
+
+ÉTAPE 1 : Créer le Repository sur GitHub
+-----------------------------------------
+1. Allez sur : https://github.com/new
+2. Nom du repository : 5SIM1-VotreNom (ou votre classe)
+3. Public ou Private
+4. NE PAS cocher "Initialize with README"
+5. Créer
+
+ÉTAPE 2 : Copier l'URL
+-----------------------
+Exemple : https://github.com/USERNAME/5SIM1-VotreNom.git
+
+ÉTAPE 3 : Exécuter ces Commandes
+----------------------------------
+Ouvrez PowerShell dans ce dossier et exécutez :
+
+# Remplacez USERNAME et REPO par vos valeurs
+git remote add origin https://github.com/USERNAME/REPO.git
+
+# Vérifier que le remote est ajouté
+git remote -v
+
+# Pousser le code
+git push -u origin main
+
+ÉTAPE 4 : Authentification
+---------------------------
+Si GitHub demande une authentification :
+
+Option A - Personal Access Token (RECOMMANDÉ) :
+1. GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)
+2. Generate new token (classic)
+3. Cochez : repo (tout)
+4. Générer et copier le token
+5. Username : votre username GitHub
+6. Password : collez le token (PAS votre mot de passe)
+
+Option B - SSH :
+1. Utilisez l'URL SSH : git@github.com:USERNAME/REPO.git
+2. Configurez une clé SSH si ce n'est pas déjà fait
+
+ÉTAPE 5 : Vérification
+-----------------------
+Après le push, vérifiez sur GitHub que tous les fichiers sont présents :
+- Jenkinsfile
+- docker-compose.yml
+- backend/
+- frontend/
+- etc.
+
+============================================================
+BESOIN D'AIDE ?
+============================================================
+Consultez : GUIDE_MI_VALIDATION.md
+Ou exécutez le script automatique : .\setup-git-remote.ps1
