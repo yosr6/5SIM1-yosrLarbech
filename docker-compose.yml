@@ -1,8 +1,5 @@
-version: '3.9'
-
 # ============================================================
-# docker-compose.yml – Stack DevOps SANS Docker Hub
-# Toutes les images sont construites localement avec "build:"
+# docker-compose.yml – Stack DevOps complète
 # Services : MySQL | Spring Boot | Angular | SonarQube
 #            Prometheus | Grafana
 # ============================================================

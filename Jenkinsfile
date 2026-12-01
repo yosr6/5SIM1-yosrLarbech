@@ -7,23 +7,40 @@
 //   3. Tests
 //   4. Docker Build
 //   5. Docker Push → Docker Hub
-// + Bonus : SonarQube, déploiement docker-compose
+// + Bonus (activables par paramètre) : SonarQube, Deploy
+// Compatible Jenkins Ubuntu (VMware) ET Jenkins Windows
 // ============================================================
+
+def runCmd(String unixCmd, String winCmd = null) {
+    if (isUnix()) {
+        sh unixCmd
+    } else {
+        bat(winCmd ?: unixCmd)
+    }
+}
 
 pipeline {
     agent any
 
-    environment {
-        // ── Docker Hub ──────────────────────────────────────
-        DOCKER_HUB_USER      = 'yosrlarbech'
-        // Convention : nomprenom_classe_nomProjet
-        DOCKER_IMAGE         = 'yosrlarbech/yosrlarbech-5sim1-appgestiondesprojets'
-        IMAGE_TAG            = "${BUILD_NUMBER}"
-        DOCKER_CREDENTIALS_ID = 'docker-hub-credentials'
+    parameters {
+        booleanParam(
+            name: 'RUN_SONAR',
+            defaultValue: false,
+            description: 'Lancer l\'analyse SonarQube (nécessite SonarQube démarré et credential sonar-token)'
+        )
+        booleanParam(
+            name: 'RUN_DEPLOY',
+            defaultValue: false,
+            description: 'Déployer la stack complète avec Docker Compose après le push'
+        )
+    }
 
-        // ── SonarQube ───────────────────────────────────────
-        SONAR_HOST  = 'http://localhost:9000'
-        SONAR_TOKEN = credentials('sonar-token')
+    environment {
+        DOCKER_HUB_USER       = 'yosrlarbech'
+        DOCKER_IMAGE          = 'yosrlarbech/yosrlarbech-5sim1-appgestiondesprojets'
+        IMAGE_TAG             = "${BUILD_NUMBER}"
+        DOCKER_CREDENTIALS_ID = 'docker-hub-credentials'
+        SONAR_HOST            = 'http://localhost:9000'
     }
 
     options {
@@ -45,8 +62,9 @@ pipeline {
             steps {
                 echo '➤ ÉTAPE 1 – Checkout : récupération du code depuis GitHub'
                 checkout scm
-                sh 'echo "Branch: $(git rev-parse --abbrev-ref HEAD)"'
-                sh 'echo "Commit: $(git rev-parse --short HEAD)"'
+                script {
+                    runCmd('git rev-parse --short HEAD', 'git rev-parse --short HEAD')
+                }
             }
         }
 
@@ -57,8 +75,10 @@ pipeline {
             steps {
                 echo '➤ ÉTAPE 2 – Build : mvn clean install package'
                 dir('backend') {
-                    sh 'mvn clean install -DskipTests -B'
-                    sh 'mvn package -DskipTests -B'
+                    script {
+                        runCmd('mvn clean install -DskipTests -B')
+                        runCmd('mvn package -DskipTests -B')
+                    }
                 }
             }
             post {
@@ -78,7 +98,9 @@ pipeline {
             steps {
                 echo '➤ ÉTAPE 3 – Tests unitaires'
                 dir('backend') {
-                    sh 'mvn test -B'
+                    script {
+                        runCmd('mvn test -B')
+                    }
                 }
             }
             post {
@@ -86,8 +108,6 @@ pipeline {
                     junit allowEmptyResults: true,
                           testResults: 'backend/target/surefire-reports/*.xml'
                 }
-                success { echo '✅ Tests passés' }
-                failure { echo '⚠️ Certains tests ont échoué – voir rapport' }
             }
         }
 
@@ -95,17 +115,20 @@ pipeline {
         // BONUS – Analyse SonarQube
         // ══════════════════════════════════════════════════
         stage('SonarQube') {
+            when {
+                expression { params.RUN_SONAR == true }
+            }
             steps {
                 echo '➤ BONUS – Analyse qualité SonarQube'
-                dir('backend') {
-                    sh """
-                        mvn sonar:sonar \\
-                          -Dsonar.projectKey=AppGestionDesProjets \\
-                          -Dsonar.projectName=AppGestionDesProjets \\
-                          -Dsonar.host.url=${SONAR_HOST} \\
-                          -Dsonar.token=${SONAR_TOKEN} \\
-                          -B
-                    """
+                withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+                    dir('backend') {
+                        script {
+                            runCmd(
+                                "mvn sonar:sonar -Dsonar.projectKey=AppGestionDesProjets -Dsonar.projectName=AppGestionDesProjets -Dsonar.host.url=${SONAR_HOST} -Dsonar.token=\$SONAR_TOKEN -B",
+                                "mvn sonar:sonar -Dsonar.projectKey=AppGestionDesProjets -Dsonar.projectName=AppGestionDesProjets -Dsonar.host.url=${SONAR_HOST} -Dsonar.token=%SONAR_TOKEN% -B"
+                            )
+                        }
+                    }
                 }
                 echo '✅ Rapport SonarQube disponible sur http://localhost:9000'
             }
@@ -117,8 +140,10 @@ pipeline {
         stage('Docker Build') {
             steps {
                 echo '➤ ÉTAPE 4 – Docker Build'
-                sh "docker build -t ${DOCKER_IMAGE}:${IMAGE_TAG} -t ${DOCKER_IMAGE}:latest ./backend"
-                sh "docker images | grep yosrlarbech"
+                script {
+                    runCmd("docker build -t ${DOCKER_IMAGE}:${IMAGE_TAG} -t ${DOCKER_IMAGE}:latest ./backend")
+                    runCmd("docker images ${DOCKER_IMAGE}")
+                }
                 echo "✅ Image construite : ${DOCKER_IMAGE}:${IMAGE_TAG}"
             }
         }
@@ -134,10 +159,15 @@ pipeline {
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_PASS'
                 )]) {
-                    sh 'echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin'
-                    sh "docker push ${DOCKER_IMAGE}:${IMAGE_TAG}"
-                    sh "docker push ${DOCKER_IMAGE}:latest"
-                    sh 'docker logout'
+                    script {
+                        runCmd(
+                            'echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin',
+                            'powershell -NoProfile -Command "$env:DOCKER_PASS | docker login -u $env:DOCKER_USER --password-stdin"'
+                        )
+                        runCmd("docker push ${DOCKER_IMAGE}:${IMAGE_TAG}")
+                        runCmd("docker push ${DOCKER_IMAGE}:latest")
+                        runCmd('docker logout')
+                    }
                 }
                 echo "✅ Image publiée : https://hub.docker.com/r/yosrlarbech/yosrlarbech-5sim1-appgestiondesprojets"
             }
@@ -147,26 +177,34 @@ pipeline {
         // BONUS – Deploy docker-compose
         // ══════════════════════════════════════════════════
         stage('Deploy') {
+            when {
+                expression { params.RUN_DEPLOY == true }
+            }
             steps {
                 echo '➤ BONUS – Déploiement docker-compose'
-                sh 'docker-compose down --remove-orphans || true'
-                sh 'docker-compose up -d'
-                sh 'docker-compose ps'
+                script {
+                    runCmd(
+                        '(docker compose version >/dev/null 2>&1 && docker compose down --remove-orphans || docker-compose down --remove-orphans) || true',
+                        'docker compose down --remove-orphans || docker-compose down --remove-orphans || exit /b 0'
+                    )
+                    runCmd(
+                        'docker compose up -d || docker-compose up -d',
+                        'docker compose up -d || docker-compose up -d'
+                    )
+                    runCmd(
+                        'docker compose ps || docker-compose ps',
+                        'docker compose ps || docker-compose ps'
+                    )
+                }
                 echo '✅ Application déployée – http://localhost:8080/entreprise/all'
             }
         }
 
-    } // end stages
+    }
 
     post {
         success {
-            echo """
-✅ Pipeline RÉUSSI – Build #${BUILD_NUMBER}
-Image Docker Hub : yosrlarbech/yosrlarbech-5sim1-appgestiondesprojets:${IMAGE_TAG}
-Backend  : http://localhost:8080/entreprise/all
-SonarQube: http://localhost:9000
-Grafana  : http://localhost:3000  (admin/admin)
-            """
+            echo "✅ Pipeline RÉUSSI – Build #${BUILD_NUMBER} | Image : ${DOCKER_IMAGE}:${IMAGE_TAG}"
         }
         failure {
             echo "❌ Pipeline ÉCHOUÉ – Build #${BUILD_NUMBER} – Vérifiez les logs Jenkins."

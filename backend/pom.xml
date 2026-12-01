@@ -28,8 +28,8 @@
         <java.version>17</java.version>
         <!-- SonarQube -->
         <sonar.host.url>http://localhost:9000</sonar.host.url>
-        <sonar.projectKey>backend</sonar.projectKey>
-        <sonar.projectName>DevOps-AppGestionDesProjets</sonar.projectName>
+        <sonar.projectKey>AppGestionDesProjets</sonar.projectKey>
+        <sonar.projectName>AppGestionDesProjets</sonar.projectName>
         <sonar.language>java</sonar.language>
         <sonar.java.binaries>target/classes</sonar.java.binaries>
     </properties>
@@ -72,6 +72,11 @@
         </dependency>
 
         <!-- Tests -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa-test</artifactId>
