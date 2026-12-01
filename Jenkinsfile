@@ -185,15 +185,15 @@ pipeline {
                 script {
                     runCmd(
                         '(docker compose version >/dev/null 2>&1 && docker compose down --remove-orphans || docker-compose down --remove-orphans) || true',
-                        'docker compose down --remove-orphans || docker-compose down --remove-orphans || exit /b 0'
+                        'docker compose down --remove-orphans || exit /b 0'
                     )
                     runCmd(
                         'docker compose up -d || docker-compose up -d',
-                        'docker compose up -d || docker-compose up -d'
+                        'docker compose up -d'
                     )
                     runCmd(
                         'docker compose ps || docker-compose ps',
-                        'docker compose ps || docker-compose ps'
+                        'docker compose ps'
                     )
                 }
                 echo '✅ Application déployée – http://localhost:8080/entreprise/all'
